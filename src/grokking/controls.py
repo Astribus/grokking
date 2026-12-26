@@ -358,9 +358,6 @@ def main(argv=None):
     figures(out, Path(a.figures))
 
 
-if __name__ == "__main__":
-    main()
-
 
 # ======================= figures =======================
 
@@ -532,3 +529,7 @@ def figures(out: Path, fig_dir: Path):
         fig.tight_layout()
         _save(fig, fig_dir / "controls_seeds.png")
         plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()
