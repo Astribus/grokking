@@ -9,8 +9,8 @@ __pycache__/
 .DS_Store
 
 # training outputs (large; results/ holds the small, tracked summaries)
-runs/
-logs/
+/runs/
+/logs/
 *.pt
 *.tmp
 runs_main.log
