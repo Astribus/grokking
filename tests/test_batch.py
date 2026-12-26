@@ -60,3 +60,14 @@ def test_batch_root_option_and_log_location(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert (other / "a" / "config.json").exists() and not (tmp_path / "runs" / "a").exists()
     assert (tmp_path / "elsewhere" / "logs" / "m" / "a.log").exists()
+
+
+def test_export_removes_local_root_path_only():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("export_runs", ROOT / "scripts" / "export_runs.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    obj = {"argv": ["--run", "a", "--root", "/some/local/dir/runs", "--seed", "1"], "config": {"run": "a"}}
+    out = mod.portable_config(obj)
+    assert out["argv"] == ["--run", "a", "--root", "<root>", "--seed", "1"] and out["config"] == obj["config"]
+    assert obj["argv"][3] == "/some/local/dir/runs"                     # input not modified

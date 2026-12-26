@@ -117,3 +117,36 @@ def test_phase_coherence_detects_clock_logits():
     assert phase_coherence(L, x, p, [k])[str(k)] == pytest.approx(1.0)
     shuffled = L[torch.randperm(p * p, generator=torch.Generator().manual_seed(0))]
     assert abs(phase_coherence(shuffled, x, p, [k])[str(k)]) < 0.3
+
+
+def test_fit_subspace_and_span_share():
+    from grokking.controls import fit_subspace, span_share
+    from grokking.ood import fourier_design
+    torch.manual_seed(0)
+    p, d, key = 13, 10, [2, 5]
+    B = fourier_design(p, key)
+    W = B @ torch.randn(B.shape[1], d, dtype=torch.float64)       # every row exactly Fourier-structured
+    Q = fit_subspace(W, 3, key)
+    assert Q.shape == (d, 2 * len(key) + 1)
+    assert torch.allclose(Q.T @ Q, torch.eye(Q.shape[1], dtype=torch.float64), atol=1e-10)
+    assert abs(span_share(W[3], Q) - 1.0) < 1e-10                  # the held-out row lies in the span
+    v = torch.randn(d, dtype=torch.float64)
+    v = v - Q @ (Q.T @ v)
+    assert span_share(v, Q) < 1e-20                                 # an orthogonal vector has share 0
+
+
+def test_row_only_training_learns_a_positive_class_and_freezes_the_rest():
+    from grokking.controls import row_only_training
+    torch.manual_seed(0)
+    n, d, p, c0 = 200, 6, 4, 2
+    h = torch.randn(n, d, dtype=torch.float64)
+    W = torch.randn(p, d, dtype=torch.float64)
+    y = (h @ W.T).argmax(1)
+    L = h @ W.T
+    neg = y != c0
+    w_neg = row_only_training(h[neg], L[neg], y[neg], c0, torch.zeros(d), steps=200, lr=1e-2, wd=0.0,
+                              betas=(0.9, 0.98))
+    w_all = row_only_training(h, L, y, c0, torch.zeros(d), steps=2000, lr=1e-2, wd=0.0, betas=(0.9, 0.98))
+    acc = lambda w: float(((torch.cat([L[:, :c0], (h @ w)[:, None], L[:, c0 + 1:]], 1)).argmax(1)[y == c0] == c0)
+                          .double().mean())
+    assert acc(w_all) > 0.9 > acc(w_neg)                        # positives teach the row, negatives alone do not

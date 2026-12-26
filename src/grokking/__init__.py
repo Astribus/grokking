@@ -8,6 +8,7 @@ COMMANDS = {
     "ablate": "grokking.ablate",
     "ood": "grokking.ood",
     "experiments": "grokking.experiments",
+    "controls": "grokking.controls",
 }
 
 

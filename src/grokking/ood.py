@@ -26,6 +26,7 @@ import torch
 import torch.nn.functional as F_nn
 
 from grokking.data import all_pairs, build_split, label_counts
+from grokking.experiments import run_names
 from grokking.fourier import energy_per_frequency, fourier_basis, key_frequencies
 from grokking.model import batched_parts
 from grokking.runs import Run, open_run
@@ -461,7 +462,7 @@ def main(argv=None):
         ap.error("--trials must be >= 1 and --at-updates >= 0")
     man = json.loads(Path(a.manifest).read_text())
     runs, missing = {}, []
-    for name in man["runs"]:
+    for name in run_names(man):
         try:
             runs[name] = open_run(Path(a.root) / name)
         except (FileNotFoundError, RuntimeError) as e:
