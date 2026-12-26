@@ -1,12 +1,12 @@
 [project]
 name = "grokking"
 version = "0.1.0"
-description = "Train a tiny transformer on modular addition, watch it grok, and reverse-engineer the algorithm it learns."
+description = "Grokking on modular addition: a 1-layer transformer, its Fourier mechanism, and structured-holdout experiments."
 requires-python = ">=3.12"
 dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.5.4",
-    "torch>=2.15.0",
+    "torch>=2.15.0,<2.16",
 ]
 
 [project.scripts]
@@ -15,3 +15,18 @@ grokking = "grokking:main"
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+# On Linux, take torch from PyTorch's CPU-only wheel index (avoids multi-GB CUDA wheels).
+# macOS and Windows wheels on PyPI are already CPU / MPS builds.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

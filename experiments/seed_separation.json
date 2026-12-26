@@ -1,0 +1,57 @@
+{
+  "name": "seed_separation",
+  "description": "Separates model-seed and data-seed effects on the triangle and holdout_a splits: data seed fixed at 0 with model seeds 1 and 2, and model seed fixed at 0 with data seeds 1 and 2.",
+  "defaults": {
+    "steps": 20000
+  },
+  "runs": [
+    {
+      "run": "triangle_m1_d0",
+      "split": "triangle",
+      "model-seed": 1,
+      "data-seed": 0
+    },
+    {
+      "run": "triangle_m2_d0",
+      "split": "triangle",
+      "model-seed": 2,
+      "data-seed": 0
+    },
+    {
+      "run": "triangle_m0_d1",
+      "split": "triangle",
+      "model-seed": 0,
+      "data-seed": 1
+    },
+    {
+      "run": "triangle_m0_d2",
+      "split": "triangle",
+      "model-seed": 0,
+      "data-seed": 2
+    },
+    {
+      "run": "holdout_a_m1_d0",
+      "split": "holdout_a",
+      "model-seed": 1,
+      "data-seed": 0
+    },
+    {
+      "run": "holdout_a_m2_d0",
+      "split": "holdout_a",
+      "model-seed": 2,
+      "data-seed": 0
+    },
+    {
+      "run": "holdout_a_m0_d1",
+      "split": "holdout_a",
+      "model-seed": 0,
+      "data-seed": 1
+    },
+    {
+      "run": "holdout_a_m0_d2",
+      "split": "holdout_a",
+      "model-seed": 0,
+      "data-seed": 2
+    }
+  ]
+}

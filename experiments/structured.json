@@ -1,0 +1,84 @@
+{
+  "name": "structured",
+  "description": "The structured-holdout batch with the current code: 5 splits x 3 seeds, 20k updates each (model seed = data seed). Run names match the original batch except random_s0, which replaces the 40k-update main run as the seed-0 baseline.",
+  "defaults": {
+    "steps": 20000
+  },
+  "runs": [
+    {
+      "run": "random_s0",
+      "split": "random",
+      "seed": 0
+    },
+    {
+      "run": "random_s1",
+      "split": "random",
+      "seed": 1
+    },
+    {
+      "run": "random_s2",
+      "split": "random",
+      "seed": 2
+    },
+    {
+      "run": "triangle_s0",
+      "split": "triangle",
+      "seed": 0
+    },
+    {
+      "run": "triangle_s1",
+      "split": "triangle",
+      "seed": 1
+    },
+    {
+      "run": "triangle_s2",
+      "split": "triangle",
+      "seed": 2
+    },
+    {
+      "run": "holdout_a_s0",
+      "split": "holdout_a",
+      "seed": 0
+    },
+    {
+      "run": "holdout_a_s1",
+      "split": "holdout_a",
+      "seed": 1
+    },
+    {
+      "run": "holdout_a_s2",
+      "split": "holdout_a",
+      "seed": 2
+    },
+    {
+      "run": "nowrap_s0",
+      "split": "nowrap",
+      "seed": 0
+    },
+    {
+      "run": "nowrap_s1",
+      "split": "nowrap",
+      "seed": 1
+    },
+    {
+      "run": "nowrap_s2",
+      "split": "nowrap",
+      "seed": 2
+    },
+    {
+      "run": "holdout_answer_s0",
+      "split": "holdout_answer",
+      "seed": 0
+    },
+    {
+      "run": "holdout_answer_s1",
+      "split": "holdout_answer",
+      "seed": 1
+    },
+    {
+      "run": "holdout_answer_s2",
+      "split": "holdout_answer",
+      "seed": 2
+    }
+  ]
+}

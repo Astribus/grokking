@@ -1,0 +1,53 @@
+{
+  "name": "answer_row",
+  "description": "Never-seen answer c0: the same holdout_answer splits as holdout_answer_s0-2 (same model and data seeds), with W_U[c0] tracked every 100 updates (norm, CE gradient on the row, Adam update, decay, c0 logit and rank on the c0 pairs) and checkpoints every 500 updates. (a) standard training; (b) weight decay removed from W_U[c0] only, every other parameter unchanged; (c) weight decay 0 everywhere.",
+  "defaults": {
+    "steps": 20000,
+    "split": "holdout_answer",
+    "ckpt-every": 500
+  },
+  "runs": [
+    {
+      "run": "ans_track_s0",
+      "seed": 0
+    },
+    {
+      "run": "ans_track_s1",
+      "seed": 1
+    },
+    {
+      "run": "ans_track_s2",
+      "seed": 2
+    },
+    {
+      "run": "ans_nodecayrow_s0",
+      "seed": 0,
+      "decay-exempt-answer-row": true
+    },
+    {
+      "run": "ans_nodecayrow_s1",
+      "seed": 1,
+      "decay-exempt-answer-row": true
+    },
+    {
+      "run": "ans_nodecayrow_s2",
+      "seed": 2,
+      "decay-exempt-answer-row": true
+    },
+    {
+      "run": "ans_wd0_s0",
+      "seed": 0,
+      "wd": 0
+    },
+    {
+      "run": "ans_wd0_s1",
+      "seed": 1,
+      "wd": 0
+    },
+    {
+      "run": "ans_wd0_s2",
+      "seed": 2,
+      "wd": 0
+    }
+  ]
+}
