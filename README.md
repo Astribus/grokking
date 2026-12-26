@@ -12,9 +12,15 @@ generalizes thousands of updates later (grokking). This repository
 Part 3 is the original part. We did not find these holdouts in prior work (see [Prior work](#prior-work)), though
 that does not rule out earlier studies.
 
-Every number below is in a JSON file under [`results/legacy-2026-11/`](results/legacy-2026-11) produced by
-[`scripts/reproduce_legacy.sh`](scripts/reproduce_legacy.sh). "Update n" means the model after n optimizer
-updates. Unless stated otherwise, accuracies are on all 12,769 pairs or on the named subset.
+Every number below is in a JSON file. Results from the original November 2026 runs are under
+[`results/legacy-2026-11/`](results/legacy-2026-11) (produced by
+[`scripts/reproduce_legacy.sh`](scripts/reproduce_legacy.sh)), and results from the December 2026 control runs
+are under [`results/controls-2026-12/`](results/controls-2026-12) (produced by
+[`scripts/reproduce_controls.sh`](scripts/reproduce_controls.sh)). "Update n" means the model after n optimizer
+updates. The November runs were evaluated after 1, 101, ..., 20,001 updates and the December runs after 0, 100,
+..., 20,000, so the same event can appear one update apart in the two sets. Unless stated otherwise, accuracies are
+on all 12,769 pairs or on the named subset. Every seed is reported separately; "not within N updates" means the
+run stopped at N, not that the model could never get there.
 
 ## Summary of results (3 seeds per structured split, after 20,001 updates)
 
@@ -22,9 +28,9 @@ updates. Unless stated otherwise, accuracies are on all 12,769 pairs or on the n
 |---|---|---|---|
 | nothing (random 30%) | 100% (3/3) | n/a | test ≥ 99% at 4,501 / 6,601 / 6,901 updates |
 | 20 numbers in the first slot | 100% | 100% (3/3) | per-frequency phases on held-out pairs as accurate as on trained pairs |
-| wraparound sums (only a + b < 113) | 96.5-97.9% | 0-0.06% | predicts exactly 112 on 97.5%, 100% and 44.0% of wraparound pairs (≥ 100 on 98.3%, 100%, 89.2%); ordered (line-like) embedding; label-imbalance confound not yet controlled |
+| wraparound sums (only a + b < 113) | 96.5-97.9% | 0-0.06% | predicts exactly 112 on 97.5%, 100% and 44.0% of wraparound pairs (≥ 100 on 98.3%, 100%, 89.2%); ordered (line-like) embedding; balancing the labels (class-weighted loss, or at most 41 pairs per label) still gives 0% (6/6) and mostly 112 |
 | pairs with a > b (only a ≤ b) | 99.9-100% | 27-44% | not a lookup table: a nearest-training-pair baseline agrees with the model on only 8-13% of pairs; most key frequencies keep the correct phase, one or two break |
-| one answer c₀ as a label | 100% | 0% (3/3) | hidden states still encode the right phase; c₀'s readout row never acquires Fourier structure. Rebuilding that row from a Fourier fit to the other 112 rows: 100% (3/3), no new data |
+| one answer c₀ as a label | 100% | 0% (3/3) | hidden states still encode the right phase; c₀'s readout row has no Fourier structure after 20,001 updates. Rebuilding that row from a Fourier fit to the other 112 rows: 100% (3/3), no new data. Exempting the row from weight decay keeps it full size but still gives 0% (3/3) |
 
 ## Part 1: Reproduction
 
@@ -40,18 +46,37 @@ released code: our unembedding has 113 rows (theirs 114), and `W_out` is initial
 |---|---|---|---|
 | paper initialization | 200 updates | 4,501 | 100% (40,001 updates) |
 | PyTorch default initialization | 400 | 39,101 | 100% (40,001) |
-| paper init, weight decay 0 | 200 | never | 8.5% (20,001) |
+| paper init, weight decay 0 | 200 | not within 20,001 | 8.5% (20,001) |
 
 ### Initialization
 
 PyTorch's default initialization changes every parameter tensor. The token and position embeddings are 11.4× and 11.8× larger, every attention, MLP and unembedding matrix is 0.54-0.58× smaller,
 and the MLP biases are nonzero ([`init_and_provenance.json`](results/legacy-2026-11/init_and_provenance.json)).
-So the 9× delay compares two complete initialization schemes with one seed each. It does not show that
-embedding scale causes the delay. That is consistent with the Omnigrok account (larger initial norm, slower
-grokking; Liu et al. 2022), but the isolated control (`experiments/embed_scale.json`: only the token embedding
-scaled by 1, 2, 4, 8 or 11.4, three seeds) has not been run yet.
+So the 9× delay compares two complete initialization schemes with one seed each.
+
+The isolated control ([`experiments/embed_scale.json`](experiments/embed_scale.json),
+[`escale.json`](results/controls-2026-12/escale.json)) keeps the paper initialization and multiplies only the
+token embedding at initialization, with 3 seeds per scale and 40,000 updates. Updates until test accuracy ≥ 99%:
+
+| token embedding × | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|
+| 1 | 4,500 | 6,600 | 6,900 |
+| 2 | 5,500 | 7,100 | 7,200 |
+| 4 | 8,000 | 6,800 | 9,600 |
+| 8 | 9,300 | 13,500 | 8,500 |
+| 11.4 | 12,700 | 14,000 | 12,300 |
+
+Every run reaches 100% test accuracy, and every run fits the training set within 200 updates. A larger embedding
+delays generalization, roughly monotonically in scale, which is consistent with the Omnigrok account (larger initial
+norm, slower grokking; Liu et al. 2022). At 11.4× the delay is 1.8-2.8× the same seed's 1× run, far less than the
+8.7× (4,501 vs 39,101 updates) of the full PyTorch default initialization, so embedding scale alone does not account
+for most of that gap; the rest of the PyTorch scheme (smaller matrices, nonzero biases, larger position embedding)
+was not varied separately. The 1× runs reproduce the November random-split runs with the same seeds: their training
+losses are bit-identical at every common logged step (401, 201 and 201 steps for seeds 0, 1, 2).
 
 ![init comparison](figures/compare_init.png)
+
+![embedding scale](figures/controls_embed_scale.png)
 
 ### Weight decay 0
 
@@ -137,9 +162,11 @@ frequency passes the threshold before update 3,001, so these curves cannot predi
 A random split cannot separate a general rule from interpolation between nearby training pairs. Each structured
 split removes one kind of pair from training, then tests on all pairs of that kind
 ([`ood.json`](results/legacy-2026-11/ood.json)). Every split trains on 3,830 pairs, the same number as the random
-split, drawn from its allowed pool; the rest of the pool is the "trained kind" test set. Seeds 0, 1, 2 set both
-the initialization and which pairs are drawn (separate model / data seeds: `experiments/seed_separation.json`,
-not run yet). Runs used 20,001 updates; the random seed-0 baseline is the 40k-update run, evaluated at 20,001.
+split, drawn from its allowed pool; the rest of the pool is the "trained kind" test set. In the November runs,
+seeds 0, 1, 2 set both the initialization and which pairs are drawn. The December runs
+([`experiments/seed_separation.json`](experiments/seed_separation.json)) vary one while holding the other fixed for
+the first-slot and a ≤ b splits ([`seeds.json`](results/controls-2026-12/seeds.json)). The November runs used
+20,001 updates and the December runs 20,000; the random seed-0 baseline is the 40k-update run, evaluated at 20,001.
 
 To check mechanism as well as accuracy, we measure phase coherence for each key frequency k. A clock-style
 readout satisfies Σ_c L_c e^{i w_k c} ≈ r e^{i w_k (a+b)}, so we report the mean of cos(phase error) over a set of
@@ -156,7 +183,8 @@ All three seeds get every held-out pair right, reaching 99% about 100 updates af
 coherence on held-out pairs matches the trained pairs to within 0.003 for every key frequency. The numbers still
 appear as `b`, so their embeddings are trained, and the computation applied to the first slot carries over. This
 is consistent with a position-independent clock, but it is behavioural and phase-level evidence, not a full
-circuit analysis.
+circuit analysis. With the data seed fixed at 0 and model seeds 1, 2, or the model seed fixed at 0 and data seeds 1,
+2, all four December runs also get 100% on the held-out numbers (99% after 3,800, 9,300, 2,200 and 1,800 updates).
 
 ### No wraparound (only a + b < 113): 0% on wraparound pairs
 
@@ -172,16 +200,42 @@ seeds. The embeddings are ordered: the first principal component is monotone in 
 (|Spearman ρ| = 0.96 / 0.94 / 0.89), and the two ends of the number range lie 8.6 / 6.7 / 12.1 times the average
 neighbour spacing apart, whereas in normally trained models they are adjacent (0.97-1.0×, a closed loop).
 
-These measurements do not establish a number-line algorithm, and two observations point to the data distribution:
+These measurements do not establish a number-line algorithm. In this pool, label c occurs in c + 1 pairs, so
+training labels correlate 0.98 with their value and large answers dominate. Saturating addition and a bias toward
+frequent large labels make the same prediction (112) for every wraparound pair, because every wraparound sum exceeds
+112. On wraparound pairs the prediction also barely depends on the input (correlation between the expected answer
+and a + b: 0.12 / 0.16 / −0.15), and inside the pool the model is worst on small sums (49-67%), where labels are
+rarest.
 
-- In this pool, label c occurs in c + 1 pairs, so training labels correlate 0.98 with their value and large
-  answers dominate. Saturating addition and a bias toward frequent large labels make the same prediction (112) for
-  every wraparound pair, because every wraparound sum exceeds 112.
-- On wraparound pairs the prediction barely depends on the input (correlation between the expected answer and
-  a + b: 0.12 / 0.16 / −0.15), and inside the pool the model is worst on small sums (49-67%), where labels are
-  rarest, although these are the easiest sums for a number line.
+Label-balance controls ([`experiments/nowrap_controls.json`](experiments/nowrap_controls.json),
+[`nowrap.json`](results/controls-2026-12/nowrap.json), 20,000 updates, 3 seeds each). A fully balanced set without
+replacement can hold at most one pair for label 0, since (0, 0) is its only pair, so exact balance over all 113
+labels allows only 113 pairs. The controls therefore separate weighting, balance and size:
 
-The label-balance controls (`experiments/nowrap_controls.json`) have not been run yet.
+| condition | training pairs | seed | held-out a + b < 113 | wraparound accuracy | wraparound answered 112 |
+|---|---|---|---|---|---|
+| original (November) | 3,830 | 0 / 1 / 2 | 96.5 / 97.2 / 97.9% | 0.06 / 0 / 0% | 97.5 / 100 / 44.0% |
+| same pairs, class-weighted loss | 3,830 | 0 / 1 / 2 | 99.2 / 98.0 / 99.8% | 0 / 0 / 0% | 90.0 / 97.2 / 39.5% |
+| at most 41 pairs per label | 3,813 | 0 / 1 / 2 | 96.3 / 93.9 / 95.4% | 0.03 / 0 / 0% | 97.6 / 100 / 92.5% |
+| exactly 1 pair per label | 113 | 0 / 1 / 2 | 0.8 / 0.6 / 0.7% | 0.5 / 0.4 / 0.5% | 0.3 / 0.9 / 3.7% |
+| 113 uniformly drawn pairs (size control) | 113 | 0 / 1 / 2 | 0.9 / 0.7 / 0.5% | 0.4 / 0.3 / 0.5% | 2.0 / 2.3 / 2.5% |
+
+The class-weighted loss gives each label equal total weight on the original pairs, so it changes the label
+distribution without changing which pairs are seen (under full-batch training this is exactly equivalent to
+oversampling rare labels, which a test checks). The 41-per-label cap keeps 3,813 pairs and changes the mix of sums
+(mean a + b 65.2 instead of 74.2-74.8). In seed 2 the class-weighted model spreads its wraparound answers over 108-112 (112:
+39.5%, 111: 29.0%, 109: 17.9%, 110: 12.2%). The uniform 113-pair draws cover only 64-67 of the 113 labels. The
+original seed 1 and 2 training sets lack label 0 (112 of 113 labels present).
+
+So, at about 3,800 training pairs, balancing the label distribution, by weighting or by subsampling, does not change
+the result: wraparound accuracy stays at 0% in all six runs, and wraparound pairs are still answered with 112 or an
+answer just below it (≥ 100 on 100 / 100 / 100% with the weighted loss, 98.3 / 100 / 94.3% with the cap). So in
+these runs label frequency is not what produces the 112 answers. The
+113-pair conditions do not test the question: with either 113 balanced or 113 uniform pairs the models memorize the
+training set within 100 updates and reach under 1% on held-out in-range pairs within 20,000 updates, so the effect of
+perfect balance cannot be separated from the effect of the small size.
+
+![no-wraparound controls](figures/controls_nowrap.png)
 
 ### Only a ≤ b: 27-44% on a > b
 
@@ -197,6 +251,21 @@ the nearest training pair. Errors fall on a handful of fixed offsets, and on a >
 the correct phase (coherence ≥ 0.99 for 29 and 51; 42 and 54; 4 and 46), while one or two break: frequency 1 drops
 to 0.17 / −0.08 / 0.12 in all three seeds, and frequency 38 to 0.72 in seed 0. A clock in which some frequency
 components are position-asymmetric fits this better than a table. Why frequency 1 is the one that fails is open.
+
+Separating the seeds (December runs, 20,000 updates; each value is one run):
+
+| | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|
+| data seed 0, model seed varied | 44.2% | 37.5% | 44.2% |
+| model seed 0, data seed varied | 44.2% | 49.2% | 27.2% |
+
+The (0, 0) entry is the November seed-0 run. Over the 7 distinct runs the a > b accuracy ranges from 27.2% to
+49.2%. Changing the data seed moved it more here (27.2-49.2%) than changing the model seed (37.5-44.2%), and both
+change it. All seven models reach ≥ 99.85% on held-out a ≤ b
+pairs, and frequency 1 is a key frequency in every one of them. Three values per factor do not support a claim about
+which seed matters more.
+
+![seed separation](figures/controls_seeds.png)
 
 ### One answer c₀ never a label: 0%, recoverable
 
@@ -226,14 +295,71 @@ What happens to the row ([`figures/ood_answer_row.png`](figures/ood_answer_row.p
   update 20,001 (seeds 1, 2, where the gradient underflows to exactly 0). In seed 0 a gradient of ~10⁻¹⁴ persists
   and the row levels off at 6 × 10⁻⁷ of an average row's norm after about update 15,000.
 - Through update 12,001 the row keeps pointing in its initial random direction (cosine
-  0.96-0.98 with the first checkpoint). It never acquires the Fourier structure the other rows have.
-
-So weight decay explains why the row ends up near zero, but not why c₀ is never predicted: a random row of normal
-size also gives 0%. What is missing is the clock-structured row that only positive examples would have trained.
-The planned controls (`experiments/answer_row.json`: per-update tracking; weight decay removed from W_U[c₀] alone;
-weight decay 0) test this directly and have not been run yet.
+  0.96-0.98 with the first checkpoint). By update 20,001 it has not acquired the Fourier structure the other rows
+  have.
 
 ![OOD curves](figures/ood_curves.png)
+
+#### Controls for the answer row
+
+The December runs ([`experiments/answer_row.json`](experiments/answer_row.json),
+[`answer.json`](results/controls-2026-12/answer.json), 20,000 updates, the same seeds and c₀ = 1, 80, 54) separate
+the row's size, its direction, its Fourier structure, and whether positive examples are needed. Two measures of
+structure are used: the cosine between the row and the Fourier fit from the other 112 rows, and the share of the
+row's squared norm inside the span of the fit's coefficient vectors (a random vector has 0.086 for seed 0's 11
+dimensions and 0.055 for the 7 of seeds 1 and 2; the trained rows of the other answers have 0.988-0.995).
+
+Training-time controls:
+
+| condition | seed | c₀ accuracy | row norm / mean row | cosine to the fit | span share | cosine to initial row |
+|---|---|---|---|---|---|---|
+| standard, tracked every 500 updates | 0 / 1 / 2 | 0 / 0 / 0% | 6.1e-7 / 2.33e-9 / 2.25e-9 | 0.020 / 0.000 / 0.015 | 0.183 / 0.054 / 0.015 | −0.07 / 0.25 / 0.24 |
+| no weight decay on W_U[c₀] only | 0 / 1 / 2 | 0 / 0 / 0% | 1.03 / 1.12 / 1.10 | 0.055 / 0.028 / 0.068 | 0.081 / 0.036 / 0.020 | 0.976 / 0.979 / 0.981 |
+| weight decay 0 everywhere | 0 / 1 / 2 | 0 / 0 / 0% | n/a | n/a | n/a | n/a |
+
+The tracked standard runs reproduce the November runs (same row ratios; test ≥ 99% at 2,800 / 7,300 / 7,100 vs
+2,801 / 7,301 / 7,101 updates). Exempting only c₀'s row from weight decay keeps it at normal size, but it stays almost
+exactly at its random initial direction, with no more Fourier structure than a random vector, and no c₀ pair is
+predicted correctly; the rest of the model generalizes as usual (test ≥ 99% at 2,700 / 7,200 / 6,800). So weight decay is why
+the standard row shrinks to near zero, but it is not why c₀ fails. With weight decay 0 everywhere, the models fit the
+training set but reach only 13.9 / 1.5 / 5.8% on held-out non-c₀ pairs within 20,000 updates, so they have no key
+frequencies and do not test the row question.
+
+Interventions on the frozen November models (only row c₀ is changed; everything else is the trained network):
+
+| | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|
+| trained row's own direction scaled to 0.25-8× the mean row norm | 0% at every scale | 0% | 0% |
+| Fourier-fit direction: smallest tested norm giving 100% on c₀ pairs | 0.7× | 0.9× | 0.95× |
+| Fourier-fit direction at 1.5× norm: accuracy on all other pairs | 100% | 92.9% | 91.8% |
+| direction at the fit's norm: smallest tested cosine to the fit giving 100% (mean of 10 random draws) | 0.7 | 0.9 | 0.95 (97.6% at 0.9) |
+
+(In the no-decay run for seed 0, the row's own direction scaled to 8× gets 17.7% of c₀ pairs while the other pairs
+drop to 93.4%; at ≤ 4× it gets 0%.) Size alone does nothing; a row along the fit works once it is about as large
+as the other rows; and the direction must be close to the fit (cosine ≥ 0.7-0.95, depending on the seed).
+
+Positive supervision, tested on the row alone: the rest of the frozen network is fixed and only row c₀ is trained,
+with the same AdamW settings (lr 1e-3, weight decay 1.0) for 3,000 updates, on the original training pairs plus k
+pairs with answer c₀. Accuracy is measured on the 113 − k c₀ pairs that were not used (for k = 113, on all 113,
+which is training accuracy).
+
+| start, k | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|
+| trained row, k = 0 (negatives only) | 0%, row stays ~0 | 0% | 0% |
+| Fourier-fit row, k = 0 | 0%: direction kept (cosine 1.00) but norm decays to 0.05× | 0% | 0% |
+| random row of mean norm, k = 0 | 0%, norm 0.05× | 0% | 0% |
+| trained row, k = 1 (3 draws) | 100 / 100 / 100% | 100 / 100 / 100% | 62 / 73 / 84% |
+| trained row, k = 3, 10, 30 (3 draws each) and 113 | 100% in every draw | 100% | 100% |
+
+With negatives only, nothing builds the structure, and a correct row is erased by weight decay because negatives
+only push the logit down. One to three positive pairs are enough for the frozen network's row to classify the other
+c₀ pairs. The learned rows in seeds 0 and 1 lie close to the Fourier fit (cosine 0.90-0.98). In seed 2 they reach
+100% with cosine only 0.56-0.74 and 1.8-2.8× the mean row norm, so the Fourier fit is one sufficient readout, not
+the only one. The no-decay models give the same pattern (seed 2, k = 1: 51 / 67 / 72%; one of the three seed-2
+k = 3 draws 98%, the rest 100%). This shows what the trained features
+allow; it does not show that full training would learn c₀ from one or three examples, which was not tested.
+
+![answer row controls](figures/controls_answer_row.png)
 
 ## Prior work
 
@@ -253,7 +379,7 @@ If you know of earlier work on these holdouts, please open an issue.
 
 ```bash
 uv sync                                   # Python 3.12, torch 2.15 (Linux: CPU-only wheel, see pyproject.toml)
-uv run pytest                             # 78 tests, ~10 s
+uv run pytest                             # 95 tests, ~10 s
 ```
 
 Without uv: `pip install -e .` (on Linux, first `pip install "torch>=2.15,<2.16" --index-url
@@ -266,7 +392,14 @@ uv run grokking train --run main --steps 40000              # ~13 min
 uv run grokking train --run pytorch-init --init pytorch --steps 40000
 uv run grokking train --run wd0 --wd 0 --steps 20000
 scripts/run_batch.sh experiments/structured.json -j 15      # 15 runs x 20k updates, ~1 h at 15 parallel
+scripts/run_batch.sh experiments/answer_row.json -j 3       # December controls: 9 runs x 20k
+scripts/run_batch.sh experiments/nowrap_controls.json -j 2  # 12 runs x 20k
+scripts/run_batch.sh experiments/seed_separation.json -j 2  # 8 runs x 20k
+scripts/run_batch.sh experiments/embed_scale.json -j 8      # 15 runs x 40k
 ```
+
+On the 15-core laptop the four control batches together took about 2 h 52 min, run in parallel. `run_batch.sh --root
+DIR` writes runs to another directory.
 
 Every run writes `runs/<run>/config.json` (the full configuration, a hash of it, code version, software and
 hardware) before training. Analyses rebuild data and models from that file only, reject checkpoints whose hash
@@ -276,6 +409,7 @@ Regenerating every figure and result file from the trained runs takes about 15 s
 
 ```bash
 scripts/reproduce_legacy.sh               # runs/ from the original Nov 2026 training
+scripts/reproduce_controls.sh             # the Dec 2026 control runs (about 10 min, mostly the row retraining)
 ```
 
 The original runs were trained before configs existed. Their configs were rebuilt by
@@ -293,18 +427,25 @@ updates, which is why updates are counted as 4,501, 20,001 and so on.
 | `src/grokking/fourier.py` | Fourier basis (odd or even p), key frequencies, neuron dominant frequencies |
 | `src/grokking/ablate.py` | frequency, neuron (zero / mean) and logit ablations, Nanda restricted / excluded loss |
 | `src/grokking/ood.py` | structured-holdout analysis, phase coherence, readout repair and its controls |
-| `experiments/*.json` | experiment manifests (the legacy batch and the planned controls) |
+| `src/grokking/controls.py` | analysis of the December controls: answer-row interventions, label balance, embedding scale, seeds |
+| `experiments/*.json` | experiment manifests (the legacy batch and the December controls) |
 | `results/` | small, tracked JSON results and per-seed metrics with provenance |
 | `tests/` | unit and integration tests |
 
 ## Limitations
 
-- One architecture and modulus (113), one training-set size, 3 seeds per structured split; the init and
-  weight-decay comparisons have one seed each.
+- One architecture and modulus (113), 3 seeds per condition; the full PyTorch-init and random-split weight-decay-0
+  comparisons have one seed each. Training budgets are 20,000-40,000 updates; runs that had not generalized by then
+  (weight decay 0, the 113-pair no-wraparound sets) might do so later.
 - Key frequencies are chosen from final models, so frequency-based measures over training are retrospective.
-- Model and data seeds are equal in all completed runs, so their effects are not yet separated.
-- Several explanations in Part 3 are the best fit to the measurements, not established mechanisms: saturating
-  addition vs label imbalance (no wraparound), and position-asymmetric frequency components (a ≤ b).
+- Model and data seeds were separated only for the first-slot and a ≤ b splits, with 3 values each.
+- No wraparound: label imbalance is ruled out as the cause of the 112 answers at ~3,800 pairs, but what the model
+  computes on wraparound pairs (saturating addition or something else) is still not established. Perfect label
+  balance could only be tested at 113 pairs, where nothing generalizes within 20,000 updates.
+- The held-out-answer supervision test trains only row c₀ of a frozen network. It shows which rows the trained
+  features support, not what full training would learn from a few c₀ examples.
+- The a ≤ b explanation (position-asymmetric frequency components) is the best fit to the measurements, not an
+  established mechanism.
 
 ## References
 
