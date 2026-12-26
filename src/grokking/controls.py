@@ -432,14 +432,16 @@ def figures(out: Path, fig_dir: Path):
                       title="Magnitude: structured vs unstructured row")
         axs[1, 1].set(xlabel="cosine to the Fourier fit (norm fixed at the fit's)", ylabel="accuracy on the c₀ pairs",
                       title="Direction: how close to the fit is enough")
-        axs[1, 0].legend(loc="upper left")
+        axs[1, 0].legend(loc="center left")
         axs[1, 1].legend(loc="upper left")
         for ax in axs.flat:
             _style(ax)
         fig.text(0.01, 0.005, "Markers ○ □ △ = seeds 0, 1, 2. Top: new tracked runs (checkpoints every 500 updates; "
-                 "fit uses the final model's key frequencies, so retrospective). Bottom: the November runs, frozen, "
-                 "with only row c₀ replaced; shaded = min-max over 10 random directions.", fontsize=7, color=INK2)
-        fig.tight_layout(rect=(0, 0.02, 1, 1))
+                 "fit uses the final model's key frequencies, so retrospective; the weight-decay-0 runs did not\n"
+                 "generalize within 20,000 updates and have no key frequencies, so they are not shown). Bottom: the "
+                 "November runs, frozen, with only row c₀ replaced; shaded = min-max over 10 random directions.",
+                 fontsize=7, color=INK2)
+        fig.tight_layout(rect=(0, 0.035, 1, 1))
         _save(fig, fig_dir / "controls_answer_row.png")
         plt.close(fig)
 
@@ -447,7 +449,7 @@ def figures(out: Path, fig_dir: Path):
     if n:
         order = ["original (3,830 pairs)", "class-weighted loss (same 3,830 pairs)", "at most 41 per label",
                  "at most 1 per label", "113 uniform pairs"]
-        short = ["original\n3,830", "class-weighted\n3,830", "≤41 per label\n3,813", "1 per label\n113",
+        short = ["original\n3,830", "class-\nweighted\n3,830", "≤41 per\nlabel\n3,813", "1 per\nlabel\n113",
                  "uniform\n113"]
         panels = [("test_id_acc", "accuracy on held-out a + b < 113 pairs"),
                   (("nowrap", "ood_pred_is_top"), "wraparound pairs answered 112"),
