@@ -418,7 +418,7 @@ overwritten):
 
 ```bash
 scripts/reproduce_fresh.sh                # main, pytorch-init, wd0 and experiments/structured.json; final checkpoints
-scripts/reproduce_controls.sh             # the four control manifests (about 10 min, mostly the row retraining)
+scripts/reproduce_controls.sh             # the four control manifests (about 5-10 min, mostly the row retraining)
 ```
 
 `tests/test_fresh_workflow.py` runs this whole sequence on toy-sized models in about 20 seconds.
@@ -430,13 +430,15 @@ unless `--overwrite` is given. The hash covers the scientific configuration (dat
 seeds), not the execution environment: the same hash on a different PyTorch version, CPU, thread count or BLAS
 library can give numerically different weights, because floating-point reductions are not bit-reproducible across
 them. The environment is recorded next to the hash (`provenance` in `config.json`) but is not part of it. The
-bit-identical checks in this README were made on one machine with one software stack.
+bit-identical checks in this README were made on one machine with one software stack. Some commit identifiers recorded in
+`config.json` and the result files name commits of the original working history; [`results/COMMIT_MAP.md`](results/COMMIT_MAP.md)
+lists their counterparts in this repository and how to check that the code is identical.
 
 Regenerating the tracked results from the original runs (needs their checkpoints, which are not in the repository):
 
 ```bash
 scripts/reproduce_legacy.sh               # the Nov 2026 runs -> results/legacy-2026-11/ (about 15 s)
-scripts/reproduce_controls.sh             # the Dec 2026 runs -> results/controls-2026-12/ (about 10 min)
+scripts/reproduce_controls.sh             # the Dec 2026 runs -> results/controls-2026-12/ (about 5-10 min)
 ```
 
 `reproduce_legacy.sh` is only for the original November runs: it evaluates the structured holdouts at 20,001
