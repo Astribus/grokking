@@ -238,6 +238,8 @@ def _answer_condition(run: Run) -> str:
     c = run.cfg
     if c.legacy:
         return "standard (Nov 2026)"
+    if c.run.startswith("holdout_answer_s"):       # the same runs retrained by experiments/structured.json
+        return "standard (structured batch)"
     if c.decay_exempt_answer_row:
         return "no weight decay on W_U[c0]"
     if c.wd == 0:
@@ -268,7 +270,7 @@ def analyse_nowrap_controls(root: Path) -> dict:
         split = build_split(run.cfg)
         p = run.cfg.p
         x, y = all_pairs(p)
-        model = run.load(run.checkpoint_at(at) if at else run.final())
+        model = run.load(run.checkpoint_at(at) if at is not None else run.final())
         pred = model(x[split["idx"]["ood"]]).argmax(1)
         vals, cnt = torch.unique(pred, return_counts=True)
         order = cnt.argsort(descending=True)[:5]
@@ -413,7 +415,8 @@ def figures(out: Path, fig_dir: Path):
         axs[0, 1].set(xlabel="optimizer updates", ylabel="cosine to the Fourier fit of the other rows",
                       title="Does the row take the clock direction?", ylim=(-0.25, 1.05))
         axs[0, 0].legend(loc="lower left")
-        legacy = [r for r in a["rows"] if r["condition"] == "standard (Nov 2026)" and "interventions" in r]
+        legacy = [r for r in a["rows"] if r["condition"] in ("standard (Nov 2026)", "standard (structured batch)")
+                  and "interventions" in r]
         for r in legacy:
             s, iv = r["model_seed"], r["interventions"]
             f = iv["fitted_direction_by_norm"]

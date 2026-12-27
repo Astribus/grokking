@@ -22,3 +22,6 @@ runs_main.log
 *.key
 credentials*.json
 secrets*
+
+# outputs of scripts/reproduce_fresh.sh (runs trained from scratch)
+/results/fresh/
