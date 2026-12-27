@@ -28,8 +28,8 @@ run stopped at N, not that the model could never get there.
 |---|---|---|---|
 | nothing (random 30%) | 100% (3/3) | n/a | test ≥ 99% at 4,501 / 6,601 / 6,901 updates |
 | 20 numbers in the first slot | 100% | 100% (3/3) | per-frequency phases on held-out pairs as accurate as on trained pairs |
-| wraparound sums (only a + b < 113) | 96.5-97.9% | 0-0.06% | predicts exactly 112 on 97.5%, 100% and 44.0% of wraparound pairs (≥ 100 on 98.3%, 100%, 89.2%); ordered (line-like) embedding; balancing the labels (class-weighted loss, or at most 41 pairs per label) still gives 0% (6/6) and mostly 112 |
-| pairs with a > b (only a ≤ b) | 99.9-100% | 27-44% | not a lookup table: a nearest-training-pair baseline agrees with the model on only 8-13% of pairs; most key frequencies keep the correct phase, one or two break |
+| wraparound sums (only a + b < 113) | 96.5-97.9% | 0-0.06% | predicts exactly 112 on 97.5%, 100% and 44.0% of wraparound pairs (≥ 100 on 98.3%, 100%, 89.2%); ordered (line-like) embedding; balancing the labels (class-weighted loss, or at most 41 pairs per label) still gives below 0.04% in all 6 runs and mostly 112 |
+| pairs with a > b (only a ≤ b) | 99.9-100% | 27-44% | does not follow the nearest-training-pair baseline we tested (agreement with the model on only 8-13% of pairs); most key frequencies keep the correct phase, one or two break |
 | one answer c₀ as a label | 100% | 0% (3/3) | hidden states still encode the right phase; c₀'s readout row has no Fourier structure after 20,001 updates. Rebuilding that row from a Fourier fit to the other 112 rows: 100% (3/3), no new data. Exempting the row from weight decay keeps it full size but still gives 0% (3/3) |
 
 ## Part 1: Reproduction
@@ -229,7 +229,8 @@ oversampling rare labels, which a test checks). The 41-per-label cap keeps 3,813
 original seed 1 and 2 training sets lack label 0 (112 of 113 labels present).
 
 So, at about 3,800 training pairs, balancing the label distribution, by weighting or by subsampling, did not change
-the result in these runs: wraparound accuracy stays at 0% in all six runs, and wraparound pairs are still answered with 112 or an
+the result in these runs: wraparound accuracy stays below 0.04% in all six runs (0% in five; 2 of 6,328 pairs in
+the seed-0 capped run), and wraparound pairs are still answered with 112 or an
 answer just below it (≥ 100 on 100 / 100 / 100% with the weighted loss, 98.3 / 100 / 94.3% with the cap). Label
 imbalance is therefore not necessary for the 112 answers under the tested conditions. This does not rule out every
 influence of the label distribution (for example on which answers just below 112 appear, or at other training-set
@@ -249,11 +250,12 @@ perfect balance cannot be separated from the effect of the small size.
 | model agrees with that baseline | 13.4% | 9.1% | 7.7% |
 | share of errors at the 5 most common offsets | 76% | 94% | 100% |
 
-Accuracy is highest next to the diagonal (|a − b| < 10: 95% / 74% / 91%), but the model is not looking up
-the nearest training pair. Errors fall on a handful of fixed offsets, and on a > b pairs most key frequencies keep
+Accuracy is highest next to the diagonal (|a − b| < 10: 95% / 74% / 91%), but the model does not behave like the
+nearest-training-pair lookup we tested (it agrees with that baseline on only 13% / 9% / 8% of a > b pairs). Other
+lookup-like mechanisms were not tested. Errors fall on a handful of fixed offsets, and on a > b pairs most key frequencies keep
 the correct phase (coherence ≥ 0.99 for 29 and 51; 42 and 54; 4 and 46), while one or two break: frequency 1 drops
 to 0.17 / −0.08 / 0.12 in all three seeds, and frequency 38 to 0.72 in seed 0. A clock in which some frequency
-components are position-asymmetric fits this better than a table. Why frequency 1 is the one that fails is open.
+components are position-asymmetric fits this better than the nearest-pair lookup. Why frequency 1 is the one that fails is open.
 
 Separating the seeds (December runs, 20,000 updates; each value is one run):
 
@@ -316,7 +318,7 @@ Training-time controls:
 
 | condition | seed | c₀ accuracy | row norm / mean row | cosine to the fit | span share | cosine to initial row |
 |---|---|---|---|---|---|---|
-| standard, tracked every 500 updates | 0 / 1 / 2 | 0 / 0 / 0% | 6.1e-7 / 2.33e-9 / 2.25e-9 | 0.020 / 0.000 / 0.015 | 0.183 / 0.054 / 0.015 | −0.07 / 0.25 / 0.24 |
+| standard, tracked (metrics every 100 updates, checkpoints every 500) | 0 / 1 / 2 | 0 / 0 / 0% | 6.1e-7 / 2.33e-9 / 2.25e-9 | 0.020 / 0.000 / 0.015 | 0.183 / 0.054 / 0.015 | −0.07 / 0.25 / 0.24 |
 | no weight decay on W_U[c₀] only | 0 / 1 / 2 | 0 / 0 / 0% | 1.03 / 1.12 / 1.10 | 0.055 / 0.028 / 0.068 | 0.081 / 0.036 / 0.020 | 0.976 / 0.979 / 0.981 |
 | weight decay 0 everywhere | 0 / 1 / 2 | 0 / 0 / 0% | n/a | n/a | n/a | n/a |
 
@@ -335,11 +337,14 @@ Interventions on the frozen November models (only row c₀ is changed; everythin
 | trained row's own direction scaled to 0.25-8× the mean row norm | 0% at every scale | 0% | 0% |
 | Fourier-fit direction: smallest tested norm giving 100% on c₀ pairs | 0.7× | 0.9× | 0.95× |
 | Fourier-fit direction at 1.5× norm: accuracy on all other pairs | 100% | 92.9% | 91.8% |
-| direction at the fit's norm: smallest tested cosine to the fit giving 100% (mean of 10 random draws) | 0.7 | 0.9 | 0.95 (97.6% at 0.9) |
+| sampled directions at the fit's norm: smallest tested cosine to the fit giving 100% (mean of 10 random draws) | 0.7 | 0.9 | 0.95 (97.6% at 0.9) |
 
 (In the no-decay run for seed 0, the row's own direction scaled to 8× gets 17.7% of c₀ pairs while the other pairs
 drop to 93.4%; at ≤ 4× it gets 0%.) Size alone does nothing; a row along the fit works once it is about as large
-as the other rows; and the direction must be close to the fit (cosine ≥ 0.7-0.95, depending on the seed).
+as the other rows; and, among rows of the fit's norm built by mixing the fit with a random direction, only those
+with cosine ≥ 0.7-0.95 to the fit (depending on the seed) work in every draw. That threshold describes this sampled
+family, not every possible working row: the row-only training below finds working rows in seed 2 with cosine
+0.56-0.74 to the fit and a larger norm.
 
 Positive supervision, tested on the row alone: the rest of the frozen network is fixed and only row c₀ is trained,
 with the same AdamW settings (lr 1e-3, weight decay 1.0) for 3,000 updates, on the original training pairs plus k
@@ -383,13 +388,15 @@ If you know of earlier work on these holdouts, please open an issue.
 
 ```bash
 uv sync                                   # Python 3.12, torch 2.15 (Linux: CPU-only wheel, see pyproject.toml)
-uv run pytest                             # 95 tests, ~10 s
+uv run pytest                             # all tests, about 30 s on a laptop CPU
 ```
 
 Without uv: `pip install -e .` (on Linux, first `pip install "torch>=2.15,<2.16" --index-url
 https://download.pytorch.org/whl/cpu` to avoid CUDA wheels).
 
 From scratch (CPU; timings on a 15-core laptop):
+
+Every update count in a fresh run is exact: a run with `--steps 20000` ends with the model after 20,000 updates.
 
 ```bash
 uv run grokking train --run main --steps 40000              # ~13 min
@@ -403,18 +410,38 @@ scripts/run_batch.sh experiments/embed_scale.json -j 8      # 15 runs x 40k
 ```
 
 On the 15-core laptop the four control batches together took about 2 h 52 min, run in parallel. `run_batch.sh --root
-DIR` writes runs to another directory.
+DIR` writes runs to another directory; it starts each run as a separate process and exits non-zero if any run
+fails or cannot be started.
+
+Analysing freshly trained runs (writes to `results/fresh/`, which is not tracked, so the published results are not
+overwritten):
+
+```bash
+scripts/reproduce_fresh.sh                # main, pytorch-init, wd0 and experiments/structured.json; final checkpoints
+scripts/reproduce_controls.sh             # the four control manifests (about 10 min, mostly the row retraining)
+```
+
+`tests/test_fresh_workflow.py` runs this whole sequence on toy-sized models in about 20 seconds.
 
 Every run writes `runs/<run>/config.json` (the full configuration, a hash of it, code version, software and
 hardware) before training. Analyses rebuild data and models from that file only, reject checkpoints whose hash
-does not match, and refuse to overwrite an existing run unless `--overwrite` is given.
+does not match or whose stored update count differs from the one requested, and refuse to overwrite an existing run
+unless `--overwrite` is given. The hash covers the scientific configuration (data, model, optimizer, schedule,
+seeds), not the execution environment: the same hash on a different PyTorch version, CPU, thread count or BLAS
+library can give numerically different weights, because floating-point reductions are not bit-reproducible across
+them. The environment is recorded next to the hash (`provenance` in `config.json`) but is not part of it. The
+bit-identical checks in this README were made on one machine with one software stack.
 
-Regenerating every figure and result file from the trained runs takes about 15 seconds:
+Regenerating the tracked results from the original runs (needs their checkpoints, which are not in the repository):
 
 ```bash
-scripts/reproduce_legacy.sh               # runs/ from the original Nov 2026 training
-scripts/reproduce_controls.sh             # the Dec 2026 control runs (about 10 min, mostly the row retraining)
+scripts/reproduce_legacy.sh               # the Nov 2026 runs -> results/legacy-2026-11/ (about 15 s)
+scripts/reproduce_controls.sh             # the Dec 2026 runs -> results/controls-2026-12/ (about 10 min)
 ```
+
+`reproduce_legacy.sh` is only for the original November runs: it evaluates the structured holdouts at 20,001
+updates, which exists only under their step convention. Use `reproduce_fresh.sh` for runs trained with the current
+code.
 
 The original runs were trained before configs existed. Their configs were rebuilt by
 `scripts/write_legacy_configs.py`, and every rebuilt configuration was verified exactly: every checkpoint
@@ -432,6 +459,8 @@ updates, which is why updates are counted as 4,501, 20,001 and so on.
 | `src/grokking/ablate.py` | frequency, neuron (zero / mean) and logit ablations, Nanda restricted / excluded loss |
 | `src/grokking/ood.py` | structured-holdout analysis, phase coherence, readout repair and its controls |
 | `src/grokking/controls.py` | analysis of the December controls: answer-row interventions, label balance, embedding scale, seeds |
+| `src/grokking/batch.py`, `scripts/run_batch.sh` | parallel training of a manifest's runs (one process per run, no shell) |
+| `scripts/reproduce_*.sh` | regenerate results: `legacy` (original November runs), `controls` (December runs), `fresh` (runs trained from scratch) |
 | `experiments/*.json` | experiment manifests (the legacy batch and the December controls) |
 | `results/` | small, tracked JSON results and per-seed metrics with provenance |
 | `tests/` | unit and integration tests |
