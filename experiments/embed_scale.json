@@ -1,0 +1,85 @@
+{
+  "name": "embed_scale",
+  "description": "Isolated embedding-scale control: paper init for every tensor, then only the token embedding is multiplied by s. s = 11.4 matches the measured token-embedding norm ratio of PyTorch's default init. Model seed = data seed.",
+  "defaults": {
+    "steps": 40000,
+    "split": "random"
+  },
+  "runs": [
+    {
+      "run": "escale1_s0",
+      "embed-scale": 1,
+      "seed": 0
+    },
+    {
+      "run": "escale1_s1",
+      "embed-scale": 1,
+      "seed": 1
+    },
+    {
+      "run": "escale1_s2",
+      "embed-scale": 1,
+      "seed": 2
+    },
+    {
+      "run": "escale2_s0",
+      "embed-scale": 2,
+      "seed": 0
+    },
+    {
+      "run": "escale2_s1",
+      "embed-scale": 2,
+      "seed": 1
+    },
+    {
+      "run": "escale2_s2",
+      "embed-scale": 2,
+      "seed": 2
+    },
+    {
+      "run": "escale4_s0",
+      "embed-scale": 4,
+      "seed": 0
+    },
+    {
+      "run": "escale4_s1",
+      "embed-scale": 4,
+      "seed": 1
+    },
+    {
+      "run": "escale4_s2",
+      "embed-scale": 4,
+      "seed": 2
+    },
+    {
+      "run": "escale8_s0",
+      "embed-scale": 8,
+      "seed": 0
+    },
+    {
+      "run": "escale8_s1",
+      "embed-scale": 8,
+      "seed": 1
+    },
+    {
+      "run": "escale8_s2",
+      "embed-scale": 8,
+      "seed": 2
+    },
+    {
+      "run": "escale11.4_s0",
+      "embed-scale": 11.4,
+      "seed": 0
+    },
+    {
+      "run": "escale11.4_s1",
+      "embed-scale": 11.4,
+      "seed": 1
+    },
+    {
+      "run": "escale11.4_s2",
+      "embed-scale": 11.4,
+      "seed": 2
+    }
+  ]
+}

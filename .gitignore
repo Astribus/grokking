@@ -1,8 +1,27 @@
+# environments and caches
 .venv/
 __pycache__/
-*.pyc
-runs/
-*.pt
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 .DS_Store
+
+# training outputs (large; results/ holds the small, tracked summaries)
+/runs/
+/logs/
+*.pt
+*.tmp
 runs_main.log
-logs/
+
+# secrets and local credentials
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+secrets*
+
+# outputs of scripts/reproduce_fresh.sh (runs trained from scratch)
+/results/fresh/

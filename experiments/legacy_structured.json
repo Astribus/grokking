@@ -1,0 +1,9 @@
+{
+  "name": "legacy_structured",
+  "description": "Structured-holdout runs trained 2026-11-03 with the original train.py (20k logged steps each; the random seed-0 baseline is the 40k-step main run). Configs were reconstructed by scripts/write_legacy_configs.py.",
+  "runs": ["main", "random_s1", "random_s2",
+           "triangle_s0", "triangle_s1", "triangle_s2",
+           "holdout_a_s0", "holdout_a_s1", "holdout_a_s2",
+           "nowrap_s0", "nowrap_s1", "nowrap_s2",
+           "holdout_answer_s0", "holdout_answer_s1", "holdout_answer_s2"]
+}

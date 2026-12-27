@@ -1,0 +1,70 @@
+{
+  "name": "nowrap_controls",
+  "description": "Label imbalance vs saturating addition in the no-wraparound split (label c has c + 1 pairs in the pool a + b < 113, and label 0 has only one, so a training set that is exactly balanced over all 113 labels without repeats has 113 pairs). Conditions, 3 seeds each, model seed = data seed as in nowrap_s0-2: (wce) the same 3,830 training pairs as nowrap_s*, loss weighted by 1 / label count, which under full-batch training is identical to oversampling every label to the same count (tests/test_data.py); (cap1) one pair per label, 113 pairs, exactly balanced; (n113) 113 pairs drawn uniformly from the pool, the size control for cap1 (unbalanced, about 64 labels present); (cap41) at most 41 pairs per label, 3,813 pairs, labels 41-112 equally frequent, the closest balanced set to the original size.",
+  "defaults": {
+    "steps": 20000,
+    "split": "nowrap"
+  },
+  "runs": [
+    {
+      "run": "nowrap_wce_s0",
+      "seed": 0,
+      "class-balanced": true
+    },
+    {
+      "run": "nowrap_wce_s1",
+      "seed": 1,
+      "class-balanced": true
+    },
+    {
+      "run": "nowrap_wce_s2",
+      "seed": 2,
+      "class-balanced": true
+    },
+    {
+      "run": "nowrap_cap41_s0",
+      "seed": 0,
+      "label-cap": 41
+    },
+    {
+      "run": "nowrap_cap41_s1",
+      "seed": 1,
+      "label-cap": 41
+    },
+    {
+      "run": "nowrap_cap41_s2",
+      "seed": 2,
+      "label-cap": 41
+    },
+    {
+      "run": "nowrap_cap1_s0",
+      "seed": 0,
+      "label-cap": 1
+    },
+    {
+      "run": "nowrap_cap1_s1",
+      "seed": 1,
+      "label-cap": 1
+    },
+    {
+      "run": "nowrap_cap1_s2",
+      "seed": 2,
+      "label-cap": 1
+    },
+    {
+      "run": "nowrap_n113_s0",
+      "seed": 0,
+      "n-train": 113
+    },
+    {
+      "run": "nowrap_n113_s1",
+      "seed": 1,
+      "n-train": 113
+    },
+    {
+      "run": "nowrap_n113_s2",
+      "seed": 2,
+      "n-train": 113
+    }
+  ]
+}
