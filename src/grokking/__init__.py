@@ -9,6 +9,7 @@ COMMANDS = {
     "ood": "grokking.ood",
     "experiments": "grokking.experiments",
     "controls": "grokking.controls",
+    "batch": "grokking.batch",
 }
 
 
@@ -25,4 +26,6 @@ def main(argv=None) -> None:
             print(f"unknown command {argv[0]!r}", file=sys.stderr)
             sys.exit(2)
         return
-    importlib.import_module(COMMANDS[argv[0]]).main(argv[1:])
+    rc = importlib.import_module(COMMANDS[argv[0]]).main(argv[1:])
+    if isinstance(rc, int) and rc:
+        sys.exit(rc)

@@ -71,3 +71,62 @@ def test_export_removes_local_root_path_only():
     out = mod.portable_config(obj)
     assert out["argv"] == ["--run", "a", "--root", "<root>", "--seed", "1"] and out["config"] == obj["config"]
     assert obj["argv"][3] == "/some/local/dir/runs"                     # input not modified
+
+
+def test_batch_rejects_unsafe_run_names_before_launch(tmp_path):
+    r = run_script(tmp_path, manifest(tmp_path, [{"run": "ok"}, {"run": "x $(touch pwned)"}]))
+    assert r.returncode == 2
+    assert not (tmp_path / "runs").exists() and not (tmp_path / "pwned").exists()
+
+
+def test_batch_starts_each_run_with_an_argument_list(tmp_path, monkeypatch):
+    """Each run is one process started from a list of arguments (no shell string to re-parse)."""
+    from grokking import batch
+    seen = []
+
+    class Done:
+        returncode = 0
+
+    def fake_run(cmd, **kw):
+        assert isinstance(cmd, list) and "shell" not in kw
+        seen.append(cmd)
+        return Done()
+    monkeypatch.setattr(batch.subprocess, "run", fake_run)
+    m = manifest(tmp_path, [{"run": "a", "seed": 3}])
+    assert batch.main([str(m), "--root", str(tmp_path / "runs with space"), "--threads", "2"]) == 0
+    (cmd,) = seen
+    assert cmd[1:3] == ["-m", "grokking.train"]
+    assert cmd[cmd.index("--run") + 1] == "a" and cmd[cmd.index("--seed") + 1] == "3"
+    assert cmd[cmd.index("--root", cmd.index("--threads")) + 1] == str(tmp_path / "runs with space")
+
+
+def test_batch_reports_launch_failures(tmp_path, monkeypatch, capsys):
+    """A process that cannot be started counts as a failed run (exit 1); it is never silently skipped."""
+    from grokking import batch
+
+    def boom(*a, **k):
+        raise OSError("no such interpreter")
+    monkeypatch.setattr(batch.subprocess, "run", boom)
+    m = manifest(tmp_path, [{"run": "a"}, {"run": "b"}])
+    assert batch.main([str(m), "--root", str(tmp_path / "runs"), "-j", "2"]) == 1
+    err = capsys.readouterr()
+    assert "2 of 2 runs FAILED" in err.err and "could not launch" in err.out
+
+
+def test_batch_unexpected_errors_propagate(tmp_path, monkeypatch):
+    """An error outside a run (here: the log directory cannot be created) stops the batch with an exception."""
+    from grokking import batch
+    (tmp_path / "logs").write_text("not a directory")
+    m = manifest(tmp_path, [{"run": "a"}])
+    with pytest.raises(OSError):
+        batch.main([str(m), "--root", str(tmp_path / "runs")])
+
+
+def test_cli_dispatch_returns_batch_exit_code(tmp_path):
+    m = manifest(tmp_path, [{"run": "a"}])
+    ok = subprocess.run([os.sys.executable, "-c", "import sys; from grokking import main; main(sys.argv[1:])", "batch", str(m), "--root", str(tmp_path / "runs")],
+                        cwd=tmp_path, capture_output=True, text=True)
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    again = subprocess.run([os.sys.executable, "-c", "import sys; from grokking import main; main(sys.argv[1:])", "batch", str(m), "--root", str(tmp_path / "runs")],
+                           cwd=tmp_path, capture_output=True, text=True)
+    assert again.returncode == 1
