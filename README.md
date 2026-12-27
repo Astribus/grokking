@@ -69,9 +69,10 @@ token embedding at initialization, with 3 seeds per scale and 40,000 updates. Up
 Every run reaches 100% test accuracy, and every run fits the training set within 200 updates. A larger embedding
 delays generalization, roughly monotonically in scale, which is consistent with the Omnigrok account (larger initial
 norm, slower grokking; Liu et al. 2022). At 11.4× the delay is 1.8-2.8× the same seed's 1× run, far less than the
-8.7× (4,501 vs 39,101 updates) of the full PyTorch default initialization, so embedding scale alone does not account
-for most of that gap; the rest of the PyTorch scheme (smaller matrices, nonzero biases, larger position embedding)
-was not varied separately. The 1× runs reproduce the November random-split runs with the same seeds: their training
+8.7× (4,501 vs 39,101 updates) of the full PyTorch default initialization (one seed). Scaling the token embedding
+by itself therefore produces a much smaller delay than the full scheme. This is not a decomposition of the 8.7×: the
+other changes in the PyTorch scheme (smaller matrices, nonzero biases, larger position embedding) were not varied, alone
+or together with the embedding scale, so how much each contributes, and how they interact, is not known. The 1× runs reproduce the November random-split runs with the same seeds: their training
 losses are bit-identical at every common logged step (401, 201 and 201 steps for seeds 0, 1, 2).
 
 ![init comparison](figures/compare_init.png)
@@ -227,10 +228,12 @@ oversampling rare labels, which a test checks). The 41-per-label cap keeps 3,813
 39.5%, 111: 29.0%, 109: 17.9%, 110: 12.2%). The uniform 113-pair draws cover only 64-67 of the 113 labels. The
 original seed 1 and 2 training sets lack label 0 (112 of 113 labels present).
 
-So, at about 3,800 training pairs, balancing the label distribution, by weighting or by subsampling, does not change
-the result: wraparound accuracy stays at 0% in all six runs, and wraparound pairs are still answered with 112 or an
-answer just below it (≥ 100 on 100 / 100 / 100% with the weighted loss, 98.3 / 100 / 94.3% with the cap). So in
-these runs label frequency is not what produces the 112 answers. The
+So, at about 3,800 training pairs, balancing the label distribution, by weighting or by subsampling, did not change
+the result in these runs: wraparound accuracy stays at 0% in all six runs, and wraparound pairs are still answered with 112 or an
+answer just below it (≥ 100 on 100 / 100 / 100% with the weighted loss, 98.3 / 100 / 94.3% with the cap). Label
+imbalance is therefore not necessary for the 112 answers under the tested conditions. This does not rule out every
+influence of the label distribution (for example on which answers just below 112 appear, or at other training-set
+sizes). The
 113-pair conditions do not test the question: with either 113 balanced or 113 uniform pairs the models memorize the
 training set within 100 updates and reach under 1% on held-out in-range pairs within 20,000 updates, so the effect of
 perfect balance cannot be separated from the effect of the small size.
@@ -304,7 +307,7 @@ What happens to the row ([`figures/ood_answer_row.png`](figures/ood_answer_row.p
 
 The December runs ([`experiments/answer_row.json`](experiments/answer_row.json),
 [`answer.json`](results/controls-2026-12/answer.json), 20,000 updates, the same seeds and c₀ = 1, 80, 54) separate
-the row's size, its direction, its Fourier structure, and whether positive examples are needed. Two measures of
+the row's size, its direction, its Fourier structure, and what positive examples do. Two measures of
 structure are used: the cosine between the row and the Fourier fit from the other 112 rows, and the share of the
 row's squared norm inside the span of the fit's coefficient vectors (a random vector has 0.086 for seed 0's 11
 dimensions and 0.055 for the 7 of seeds 1 and 2; the trained rows of the other answers have 0.988-0.995).
@@ -351,9 +354,10 @@ which is training accuracy).
 | trained row, k = 1 (3 draws) | 100 / 100 / 100% | 100 / 100 / 100% | 62 / 73 / 84% |
 | trained row, k = 3, 10, 30 (3 draws each) and 113 | 100% in every draw | 100% | 100% |
 
-With negatives only, nothing builds the structure, and a correct row is erased by weight decay because negatives
-only push the logit down. One to three positive pairs are enough for the frozen network's row to classify the other
-c₀ pairs. The learned rows in seeds 0 and 1 lie close to the Fourier fit (cosine 0.90-0.98). In seed 2 they reach
+Under this procedure, training on negatives only did not build the structure, and it erased a correct starting row,
+because negatives only push the logit down while weight decay shrinks the row. One to three positive pairs were
+sufficient for the frozen network's row to classify the other c₀ pairs. Positive examples are not necessary for a
+working row in general: the Fourier reconstruction above reaches 100% (3/3) without any c₀ example. The learned rows in seeds 0 and 1 lie close to the Fourier fit (cosine 0.90-0.98). In seed 2 they reach
 100% with cosine only 0.56-0.74 and 1.8-2.8× the mean row norm, so the Fourier fit is one sufficient readout, not
 the only one. The no-decay models give the same pattern (seed 2, k = 1: 51 / 67 / 72%; one of the three seed-2
 k = 3 draws 98%, the rest 100%). This shows what the trained features
@@ -439,11 +443,15 @@ updates, which is why updates are counted as 4,501, 20,001 and so on.
   (weight decay 0, the 113-pair no-wraparound sets) might do so later.
 - Key frequencies are chosen from final models, so frequency-based measures over training are retrospective.
 - Model and data seeds were separated only for the first-slot and a ≤ b splits, with 3 values each.
-- No wraparound: label imbalance is ruled out as the cause of the 112 answers at ~3,800 pairs, but what the model
+- No wraparound: at ~3,800 pairs, balanced labels still give the 112 answers, so imbalance is not necessary for them
+  under the tested conditions; other influences of the label distribution are not ruled out, and what the model
   computes on wraparound pairs (saturating addition or something else) is still not established. Perfect label
   balance could only be tested at 113 pairs, where nothing generalizes within 20,000 updates.
-- The held-out-answer supervision test trains only row c₀ of a frozen network. It shows which rows the trained
-  features support, not what full training would learn from a few c₀ examples.
+- The held-out-answer supervision test trains only row c₀ of a frozen network, with one optimizer setting. It shows
+  that a few positive examples are sufficient under that procedure, not that they are necessary (the Fourier
+  reconstruction needs none) or what full training would learn from a few c₀ examples.
+- The embedding-scale sweep varies one factor of the PyTorch initialization; interactions with the others were not
+  tested.
 - The a ≤ b explanation (position-asymmetric frequency components) is the best fit to the measurements, not an
   established mechanism.
 
