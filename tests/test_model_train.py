@@ -167,3 +167,26 @@ def test_cli_rejects_bad_args():
         parse_args(["--threads", "-1"])
     cfg, _ = parse_args(["--seed", "3", "--data-seed", "5"])
     assert cfg.model_seed == 3 and cfg.data_seed == 5
+
+
+def test_checkpoint_update_count_verified(trained):
+    """A current-format checkpoint must hold exactly the update count it is loaded as."""
+    import shutil
+    d = trained()
+    run = open_run(d)
+    cks = {c.updates: c for c in run.checkpoints()}
+    assert run.load(cks[4]) is not None and run.load() is not None
+    shutil.copyfile(cks[0].path, cks[4].path)          # file named step000004 now holds update 0
+    with pytest.raises(ValueError, match="after 0 updates, not the requested 4"):
+        run.load(run.checkpoint_at(4))
+    shutil.copyfile(cks[0].path, d / "final.pt")       # final.pt must hold cfg.steps updates
+    with pytest.raises(ValueError, match="not the requested 7"):
+        run.load()
+
+
+def test_ood_at_updates_zero_uses_initial_checkpoint(trained):
+    """--at-updates 0 must select the update-0 checkpoint, not fall through to the final model."""
+    from grokking.ood import analyse_run
+    run = open_run(trained(split="holdout_answer"))
+    assert analyse_run(run, 0, trials=1)["updates"] == 0
+    assert analyse_run(run, None, trials=1)["updates"] == 7

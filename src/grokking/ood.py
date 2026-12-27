@@ -293,7 +293,7 @@ def analyse_triangle(run: Run, model, split, L_all) -> dict:
 
 def analyse_run(run: Run, at_updates: int | None, trials: int) -> dict:
     p = run.cfg.p
-    ckpt = run.checkpoint_at(at_updates) if at_updates else run.final()
+    ckpt = run.checkpoint_at(at_updates) if at_updates is not None else run.final()
     model = run.load(ckpt)
     split = build_split(run.cfg)
     x, y = all_pairs(p)
